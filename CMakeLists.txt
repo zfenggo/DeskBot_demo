@@ -88,88 +88,91 @@ add_custom_command(
     COMMENT "Copying cacert.pem to bin directory"
 )
 
-# 引用AIChat_demo中的库
-set(AI_CHAT_CLIENT_PATH "${PROJECT_SOURCE_DIR}/../AIChat_demo/Client" CACHE PATH "Path to AIChat_demo Client")
-add_subdirectory(${AI_CHAT_CLIENT_PATH} ${CMAKE_BINARY_DIR}/AIChat_build)
-target_link_libraries(main AIchat-c-interface AIChatCore)
+if(OFF) # 如果需要AIchat功能，开启此选项
 
-# 复制AIchat所需文件
-add_custom_command(
-    TARGET main POST_BUILD
-    COMMAND ${CMAKE_COMMAND} -E make_directory ${OUTPUT_PATH}/third_party/snowboy/resources
-    COMMAND ${CMAKE_COMMAND} -E make_directory ${OUTPUT_PATH}/third_party/snowboy/resources/models
-    COMMAND ${CMAKE_COMMAND} -E make_directory ${OUTPUT_PATH}/third_party/audio
-    COMMAND ${CMAKE_COMMAND} -E copy_if_different
-            ${AI_CHAT_CLIENT_PATH}/third_party/snowboy/resources/common.res
-            ${OUTPUT_PATH}/third_party/snowboy/resources/common.res
-    COMMAND ${CMAKE_COMMAND} -E copy_if_different
-            ${AI_CHAT_CLIENT_PATH}/third_party/snowboy/resources/models/echo.pmdl
-            ${OUTPUT_PATH}/third_party/snowboy/resources/models/echo.pmdl
-    COMMAND ${CMAKE_COMMAND} -E copy_if_different
-            ${AI_CHAT_CLIENT_PATH}/third_party/audio/waked.pcm
-            ${OUTPUT_PATH}/third_party/audio/waked.pcm
-    COMMENT "Copying AI Chat necessary resource files to executable output directory"
-)
+    # 引用AIChat_demo中的库
+    set(AI_CHAT_CLIENT_PATH "${PROJECT_SOURCE_DIR}/../AIChat_demo/Client" CACHE PATH "Path to AIChat_demo Client")
+    add_subdirectory(${AI_CHAT_CLIENT_PATH} ${CMAKE_BINARY_DIR}/AIChat_build)
+    target_link_libraries(main AIchat-c-interface AIChatCore)
 
-if(TARGET_ARM)
-    # AI (yolo) camera
-    set(AI_CAMERA_PATH "${CMAKE_CURRENT_SOURCE_DIR}/../yolov5_demo" CACHE PATH "Path to AIChat_demo Client")
-    add_subdirectory(${AI_CAMERA_PATH}/cpp ${CMAKE_BINARY_DIR}/AICamera_build)
-    target_link_libraries(main yoloCameraCore)
-    # 复制yolo模型文件所需
+    # 复制AIchat所需文件
     add_custom_command(
         TARGET main POST_BUILD
-        COMMAND ${CMAKE_COMMAND} -E make_directory ${OUTPUT_PATH}/model # 确保目标目录存在
+        COMMAND ${CMAKE_COMMAND} -E make_directory ${OUTPUT_PATH}/third_party/snowboy/resources
+        COMMAND ${CMAKE_COMMAND} -E make_directory ${OUTPUT_PATH}/third_party/snowboy/resources/models
+        COMMAND ${CMAKE_COMMAND} -E make_directory ${OUTPUT_PATH}/third_party/audio
         COMMAND ${CMAKE_COMMAND} -E copy_if_different
-                ${AI_CAMERA_PATH}/model/bus.jpg
-                ${OUTPUT_PATH}/model/bus.jpg
+                ${AI_CHAT_CLIENT_PATH}/third_party/snowboy/resources/common.res
+                ${OUTPUT_PATH}/third_party/snowboy/resources/common.res
         COMMAND ${CMAKE_COMMAND} -E copy_if_different
-                ${AI_CAMERA_PATH}/model/coco_80_labels_list.txt
-                ${OUTPUT_PATH}/model/coco_80_labels_list.txt
-        COMMENT "Copying yolov5 model files to executable output directory"
+                ${AI_CHAT_CLIENT_PATH}/third_party/snowboy/resources/models/echo.pmdl
+                ${OUTPUT_PATH}/third_party/snowboy/resources/models/echo.pmdl
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                ${AI_CHAT_CLIENT_PATH}/third_party/audio/waked.pcm
+                ${OUTPUT_PATH}/third_party/audio/waked.pcm
+        COMMENT "Copying AI Chat necessary resource files to executable output directory"
     )
-    # 获取所有.rknn文件
-    file(GLOB RKNN_FILES "${AI_CAMERA_PATH}/model/*.rknn")
-    foreach(RKNN_FILE ${RKNN_FILES})
-        get_filename_component(FILE_NAME ${RKNN_FILE} NAME) # 获取文件名
+
+    if(TARGET_ARM)
+        # AI (yolo) camera
+        set(AI_CAMERA_PATH "${CMAKE_CURRENT_SOURCE_DIR}/../yolov5_demo" CACHE PATH "Path to AIChat_demo Client")
+        add_subdirectory(${AI_CAMERA_PATH}/cpp ${CMAKE_BINARY_DIR}/AICamera_build)
+        target_link_libraries(main yoloCameraCore)
+        # 复制yolo模型文件所需
         add_custom_command(
             TARGET main POST_BUILD
+            COMMAND ${CMAKE_COMMAND} -E make_directory ${OUTPUT_PATH}/model # 确保目标目录存在
             COMMAND ${CMAKE_COMMAND} -E copy_if_different
-                    ${RKNN_FILE}
-                    ${OUTPUT_PATH}/model/${FILE_NAME}
-            COMMENT "Copying ${FILE_NAME} to executable output directory"
+                    ${AI_CAMERA_PATH}/model/bus.jpg
+                    ${OUTPUT_PATH}/model/bus.jpg
+            COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                    ${AI_CAMERA_PATH}/model/coco_80_labels_list.txt
+                    ${OUTPUT_PATH}/model/coco_80_labels_list.txt
+            COMMENT "Copying yolov5 model files to executable output directory"
         )
-    endforeach()
+        # 获取所有.rknn文件
+        file(GLOB RKNN_FILES "${AI_CAMERA_PATH}/model/*.rknn")
+        foreach(RKNN_FILE ${RKNN_FILES})
+            get_filename_component(FILE_NAME ${RKNN_FILE} NAME) # 获取文件名
+            add_custom_command(
+                TARGET main POST_BUILD
+                COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                        ${RKNN_FILE}
+                        ${OUTPUT_PATH}/model/${FILE_NAME}
+                COMMENT "Copying ${FILE_NAME} to executable output directory"
+            )
+        endforeach()
 
-    # 获取所有需要复制的共享库文件
-    set(SHARED_LIBS
-        "${AI_CAMERA_PATH}/cpp/3rdparty/librga/Linux/armhf_uclibc/librga.so"
-        "${AI_CAMERA_PATH}/cpp/3rdparty/rknpu2/Linux/armhf-uclibc/librknnmrt.so"
-    )
+        # 获取所有需要复制的共享库文件
+        set(SHARED_LIBS
+            "${AI_CAMERA_PATH}/cpp/3rdparty/librga/Linux/armhf_uclibc/librga.so"
+            "${AI_CAMERA_PATH}/cpp/3rdparty/rknpu2/Linux/armhf-uclibc/librknnmrt.so"
+        )
 
-    # 创建目标目录
-    add_custom_command(
-        TARGET main POST_BUILD
-        COMMAND ${CMAKE_COMMAND} -E make_directory ${OUTPUT_PATH}/lib
-        COMMENT "Creating lib directory for shared libraries"
-    )
-
-    # 复制每个共享库文件
-    foreach(LIB_FILE ${SHARED_LIBS})
-        get_filename_component(FILE_NAME ${LIB_FILE} NAME) # 获取文件名
+        # 创建目标目录
         add_custom_command(
             TARGET main POST_BUILD
-            COMMAND ${CMAKE_COMMAND} -E copy_if_different
-                    ${LIB_FILE}
-                    ${OUTPUT_PATH}/lib/${FILE_NAME}
-            COMMENT "Copying ${FILE_NAME} to executable output directory"
+            COMMAND ${CMAKE_COMMAND} -E make_directory ${OUTPUT_PATH}/lib
+            COMMENT "Creating lib directory for shared libraries"
         )
-    endforeach()
-    # 设置运行时 rpath，以便可执行文件能够在运行时找到指定目录下的共享库
-    set(CMAKE_EXE_LINKER_FLAGS "${CMAKE_EXE_LINKER_FLAGS} -Wl,-rpath,\$ORIGIN/lib")
+
+        # 复制每个共享库文件
+        foreach(LIB_FILE ${SHARED_LIBS})
+            get_filename_component(FILE_NAME ${LIB_FILE} NAME) # 获取文件名
+            add_custom_command(
+                TARGET main POST_BUILD
+                COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                        ${LIB_FILE}
+                        ${OUTPUT_PATH}/lib/${FILE_NAME}
+                COMMENT "Copying ${FILE_NAME} to executable output directory"
+            )
+        endforeach()
+        # 设置运行时 rpath，以便可执行文件能够在运行时找到指定目录下的共享库
+        set(CMAKE_EXE_LINKER_FLAGS "${CMAKE_EXE_LINKER_FLAGS} -Wl,-rpath,\$ORIGIN/lib")
+
+    endif()
 
 endif()
-
 # 使用 set_target_properties 设置 main 的输出目录
 set_target_properties(main PROPERTIES
     RUNTIME_OUTPUT_DIRECTORY "${OUTPUT_PATH}"
